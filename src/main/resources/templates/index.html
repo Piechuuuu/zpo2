@@ -1,0 +1,429 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>System Rezerwacji Kina</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body { font-family: 'Segoe UI', sans-serif; background: #1a1a2e; color: #eee; padding: 20px; }
+        .container { max-width: 1200px; margin: 0 auto; }
+        h1, h2 { text-align: center; margin-bottom: 20px; }
+        h1 { color: #e94560; }
+        .header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px; }
+        .user-info { background: #16213e; padding: 10px 20px; border-radius: 8px; }
+        .btn { background: #e94560; color: #fff; border: none; padding: 10px 20px; border-radius: 6px; cursor: pointer; font-size: 1em; }
+        .btn:hover { background: #c81e45; }
+        .btn-secondary { background: #0f3460; }
+        .btn-secondary:hover { background: #16213e; }
+        .btn-danger { background: #dc3545; }
+        .btn-danger:hover { background: #c82333; }
+        .btn-success { background: #27ae60; }
+        .btn-success:hover { background: #219a52; }
+        .btn-small { padding: 5px 12px; font-size: 0.85em; }
+        .section { background: #16213e; border-radius: 12px; padding: 25px; box-shadow: 0 2px 8px rgba(0,0,0,0.3); margin-bottom: 25px; }
+        .form-group { margin-bottom: 15px; }
+        .form-group label { display: block; margin-bottom: 5px; font-weight: bold; }
+        .form-group input, .form-group select { width: 100%; padding: 10px; border: 1px solid #333; border-radius: 6px; font-size: 1em; background: #0f3460; color: #eee; }
+        .table { width: 100%; border-collapse: collapse; background: #16213e; border-radius: 12px; overflow: hidden; }
+        .table th, .table td { padding: 12px 15px; text-align: left; border-bottom: 1px solid #333; }
+        .table th { background: #0f3460; color: #e94560; }
+        .message { padding: 10px 20px; border-radius: 6px; margin-bottom: 20px; }
+        .message-success { background: #1b4332; color: #95d5b2; }
+        .message-error { background: #3d0000; color: #ff6b6b; }
+        #login-section { max-width: 400px; margin: 100px auto; }
+        .screening-card { background: #0f3460; border-radius: 10px; padding: 20px; margin-bottom: 15px; display: flex; justify-content: space-between; align-items: center; }
+        .screening-info h3 { color: #e94560; margin-bottom: 5px; }
+        .screening-info p { color: #aaa; font-size: 0.9em; }
+        .screening-meta { text-align: right; }
+        .screening-meta .price { font-size: 1.3em; color: #e94560; font-weight: bold; }
+        .screening-meta .seats { color: #95d5b2; font-size: 0.9em; }
+
+        .hall-container { text-align: center; margin: 20px 0; }
+        .screen { background: #e94560; color: #fff; padding: 8px 40px; border-radius: 0 0 20px 20px; display: inline-block; margin-bottom: 30px; font-weight: bold; letter-spacing: 3px; }
+        .seat-row { display: flex; justify-content: center; gap: 5px; margin-bottom: 5px; }
+        .row-label { width: 30px; line-height: 32px; text-align: right; padding-right: 8px; color: #aaa; font-size: 0.85em; }
+        .seat { width: 32px; height: 32px; border-radius: 6px; border: none; cursor: pointer; font-size: 0.75em; display: flex; align-items: center; justify-content: center; }
+        .seat-free { background: #27ae60; color: #fff; }
+        .seat-free:hover { background: #2ecc71; }
+        .seat-occupied { background: #555; color: #999; cursor: not-allowed; }
+        .seat-selected { background: #e94560; color: #fff; }
+        .seat-suggested { background: #f39c12; color: #fff; animation: pulse 1s infinite; }
+        @keyframes pulse { 0%,100% { opacity: 1; } 50% { opacity: 0.6; } }
+        .legend { display: flex; gap: 20px; justify-content: center; margin: 15px 0; }
+        .legend-item { display: flex; align-items: center; gap: 5px; font-size: 0.85em; }
+        .legend-color { width: 20px; height: 20px; border-radius: 4px; }
+
+        .status-ACTIVE { color: #95d5b2; }
+        .status-CANCELLED { color: #ff6b6b; text-decoration: line-through; }
+
+        .tabs { display: flex; gap: 10px; margin-bottom: 20px; justify-content: center; }
+        .tab { padding: 10px 25px; border-radius: 8px; cursor: pointer; background: #0f3460; color: #aaa; border: none; font-size: 1em; }
+        .tab.active { background: #e94560; color: #fff; }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div id="login-section" style="display:none;">
+            <div class="section">
+                <h2>Logowanie - Kino</h2>
+                <div class="form-group">
+                    <label>Login:</label>
+                    <input type="text" id="login-username" placeholder="user1, user2 lub cashier">
+                </div>
+                <div class="form-group">
+                    <label>Haslo:</label>
+                    <input type="password" id="login-password" placeholder="Haslo">
+                </div>
+                <button class="btn" onclick="login()">Zaloguj</button>
+                <div id="login-error" class="message message-error" style="display:none; margin-top:10px;"></div>
+            </div>
+        </div>
+
+        <div id="app-section" style="display:none;">
+            <div class="header">
+                <h1>Kino - Rezerwacja Biletow</h1>
+                <div class="user-info">
+                    Zalogowany: <strong id="current-user"></strong> (<span id="current-role"></span>)
+                    <button class="btn btn-small btn-danger" onclick="logout()" style="margin-left:10px;">Wyloguj</button>
+                </div>
+            </div>
+
+            <div id="message-area"></div>
+
+            <div class="tabs">
+                <button class="tab active" id="tab-screenings" onclick="switchTab('screenings')">Seanse</button>
+                <button class="tab" id="tab-hall" onclick="switchTab('hall')">Widok sali</button>
+                <button class="tab" id="tab-reservations" onclick="switchTab('reservations')">Moje rezerwacje</button>
+            </div>
+
+            <div id="view-screenings">
+                <h2 style="margin-bottom:15px;">Dostepne seanse</h2>
+                <div id="screenings-list"></div>
+            </div>
+
+            <div id="view-hall" style="display:none;">
+                <div class="section">
+                    <h2 id="hall-title">Wybierz seans</h2>
+                    <div class="hall-container">
+                        <div class="screen">EKRAN</div>
+                        <div id="hall-seats"></div>
+                    </div>
+                    <div class="legend">
+                        <div class="legend-item"><div class="legend-color" style="background:#27ae60;"></div> Wolne</div>
+                        <div class="legend-item"><div class="legend-color" style="background:#555;"></div> Zajete</div>
+                        <div class="legend-item"><div class="legend-color" style="background:#e94560;"></div> Wybrane</div>
+                        <div class="legend-item"><div class="legend-color" style="background:#f39c12;"></div> Sugerowane</div>
+                    </div>
+                    <div style="text-align:center; margin-top:15px;">
+                        <div class="form-group" style="display:inline-block; width:200px; margin-right:10px;">
+                            <label>Liczba biletow:</label>
+                            <input type="number" id="ticket-count" min="1" max="10" value="1">
+                        </div>
+                        <button class="btn btn-secondary" onclick="suggestSeats()" style="margin-right:10px;">Zaproponuj miejsca</button>
+                        <button class="btn" onclick="reserveSelected()">Rezerwuj wybrane</button>
+                    </div>
+                </div>
+            </div>
+
+            <div id="view-reservations" style="display:none;">
+                <h2 style="margin-bottom:15px;" id="reservations-title">Moje rezerwacje</h2>
+                <table class="table">
+                    <thead>
+                        <tr>
+                            <th>ID</th>
+                            <th>Film</th>
+                            <th>Sala</th>
+                            <th>Data seansu</th>
+                            <th>Miejsca</th>
+                            <th>Cena</th>
+                            <th>Status</th>
+                            <th id="cashier-actions-col" style="display:none;">Akcje</th>
+                        </tr>
+                    </thead>
+                    <tbody id="reservations-body"></tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        let currentCredentials = null;
+        let isCashier = false;
+        let currentScreeningId = null;
+        let selectedSeats = new Set();
+        let hallData = null;
+
+        document.addEventListener('DOMContentLoaded', function() {
+            document.getElementById('login-section').style.display = 'block';
+        });
+
+        function getAuthHeader() {
+            return 'Basic ' + btoa(currentCredentials.username + ':' + currentCredentials.password);
+        }
+
+        function login() {
+            const username = document.getElementById('login-username').value;
+            const password = document.getElementById('login-password').value;
+
+            fetch('/api/screenings', {
+                headers: { 'Authorization': 'Basic ' + btoa(username + ':' + password) }
+            }).then(function(response) {
+                if (!response.ok) throw new Error('Bledne dane');
+                currentCredentials = { username: username, password: password };
+                isCashier = (username === 'cashier');
+
+                document.getElementById('login-section').style.display = 'none';
+                document.getElementById('app-section').style.display = 'block';
+                document.getElementById('current-user').textContent = username;
+                document.getElementById('current-role').textContent = isCashier ? 'Kasjer' : 'Uzytkownik';
+                document.getElementById('cashier-actions-col').style.display = isCashier ? '' : 'none';
+                document.getElementById('reservations-title').textContent = isCashier ? 'Wszystkie rezerwacje' : 'Moje rezerwacje';
+
+                loadScreenings();
+            }).catch(function() {
+                document.getElementById('login-error').style.display = 'block';
+                document.getElementById('login-error').textContent = 'Bledne dane logowania';
+            });
+        }
+
+        function logout() {
+            currentCredentials = null;
+            isCashier = false;
+            document.getElementById('login-section').style.display = 'block';
+            document.getElementById('app-section').style.display = 'none';
+        }
+
+        function switchTab(tab) {
+            document.querySelectorAll('.tab').forEach(function(t) { t.classList.remove('active'); });
+            document.getElementById('tab-' + tab).classList.add('active');
+            document.getElementById('view-screenings').style.display = tab === 'screenings' ? 'block' : 'none';
+            document.getElementById('view-hall').style.display = tab === 'hall' ? 'block' : 'none';
+            document.getElementById('view-reservations').style.display = tab === 'reservations' ? 'block' : 'none';
+
+            if (tab === 'screenings') loadScreenings();
+            if (tab === 'reservations') loadReservations();
+        }
+
+        function loadScreenings() {
+            fetch('/api/screenings', {
+                headers: { 'Authorization': getAuthHeader() }
+            })
+            .then(function(r) { return r.json(); })
+            .then(function(screenings) {
+                var container = document.getElementById('screenings-list');
+                container.innerHTML = '';
+                screenings.forEach(function(s) {
+                    container.innerHTML +=
+                        '<div class="screening-card">' +
+                            '<div class="screening-info">' +
+                                '<h3>' + s.movieTitle + '</h3>' +
+                                '<p>' + s.genre + ' | ' + s.durationMinutes + ' min | ' + s.hallName + '</p>' +
+                                '<p>' + s.screeningTime + '</p>' +
+                            '</div>' +
+                            '<div class="screening-meta">' +
+                                '<div class="price">' + s.price.toFixed(2) + ' zl</div>' +
+                                '<div class="seats">Wolne: ' + s.availableSeats + '/' + s.totalSeats + '</div>' +
+                                '<button class="btn btn-small" onclick="selectScreening(' + s.id + ')" style="margin-top:8px;">Wybierz</button>' +
+                            '</div>' +
+                        '</div>';
+                });
+            });
+        }
+
+        function selectScreening(screeningId) {
+            currentScreeningId = screeningId;
+            selectedSeats = new Set();
+            switchTab('hall');
+            loadHallSchema(screeningId);
+        }
+
+        function loadHallSchema(screeningId) {
+            fetch('/api/screenings/' + screeningId + '/schema', {
+                headers: { 'Authorization': getAuthHeader() }
+            })
+            .then(function(r) { return r.json(); })
+            .then(function(data) {
+                hallData = data;
+                document.getElementById('hall-title').textContent = data.movieTitle + ' | ' + data.hallName + ' | ' + data.screeningTime;
+                renderHall(data);
+            });
+        }
+
+        function renderHall(data) {
+            var container = document.getElementById('hall-seats');
+            container.innerHTML = '';
+
+            var rowNum = 1;
+            while (rowNum <= data.totalRows) {
+                var rowDiv = document.createElement('div');
+                rowDiv.className = 'seat-row';
+
+                var label = document.createElement('span');
+                label.className = 'row-label';
+                label.textContent = 'R' + rowNum;
+                rowDiv.appendChild(label);
+
+                var seatNum = 1;
+                while (seatNum <= data.seatsPerRow) {
+                    var btn = document.createElement('button');
+                    var key = rowNum + '-' + seatNum;
+                    var isOccupied = data.seats.some(function(s) {
+                        return s.row === rowNum && s.seat === seatNum && s.occupied;
+                    });
+
+                    btn.textContent = seatNum;
+                    btn.dataset.key = key;
+                    btn.dataset.row = rowNum;
+                    btn.dataset.seat = seatNum;
+
+                    if (isOccupied) {
+                        btn.className = 'seat seat-occupied';
+                        btn.disabled = true;
+                    } else if (selectedSeats.has(key)) {
+                        btn.className = 'seat seat-selected';
+                        btn.onclick = function() { toggleSeat(this.dataset.key); };
+                    } else {
+                        btn.className = 'seat seat-free';
+                        btn.onclick = function() { toggleSeat(this.dataset.key); };
+                    }
+
+                    rowDiv.appendChild(btn);
+                    seatNum++;
+                }
+                container.appendChild(rowDiv);
+                rowNum++;
+            }
+        }
+
+        function toggleSeat(key) {
+            if (selectedSeats.has(key)) {
+                selectedSeats.delete(key);
+            } else {
+                selectedSeats.add(key);
+            }
+            renderHall(hallData);
+        }
+
+        function suggestSeats() {
+            var count = parseInt(document.getElementById('ticket-count').value);
+            fetch('/api/screenings/' + currentScreeningId + '/suggest?count=' + count, {
+                headers: { 'Authorization': getAuthHeader() }
+            })
+            .then(function(r) { return r.json(); })
+            .then(function(suggestion) {
+                if (!suggestion.found) {
+                    showMessage('Brak ' + count + ' wolnych miejsc obok siebie', 'error');
+                    return;
+                }
+                selectedSeats = new Set();
+                suggestion.seats.forEach(function(seat) {
+                    selectedSeats.add(suggestion.row + '-' + seat);
+                });
+                renderHall(hallData);
+                showMessage('Zaproponowano ' + count + ' miejsc w rzedzie ' + suggestion.row + ': ' + suggestion.seats.join(', '), 'success');
+            });
+        }
+
+        function reserveSelected() {
+            if (selectedSeats.size === 0) {
+                showMessage('Nie wybrano zadnych miejsc', 'error');
+                return;
+            }
+
+            var seats = [];
+            selectedSeats.forEach(function(key) {
+                var parts = key.split('-');
+                seats.push({ row: parseInt(parts[0]), seat: parseInt(parts[1]) });
+            });
+
+            var request = {
+                screeningId: currentScreeningId,
+                numberOfSeats: seats.length,
+                selectedSeats: seats
+            };
+
+            var url = isCashier
+                ? '/api/cashier/reservations?username=' + prompt('Podaj login klienta:')
+                : '/api/reservations';
+
+            fetch(url, {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'Authorization': getAuthHeader()
+                },
+                body: JSON.stringify(request)
+            })
+            .then(function(r) {
+                if (!r.ok) return r.json().then(function(err) { throw new Error(err.error || 'Blad rezerwacji'); });
+                return r.json();
+            })
+            .then(function(data) {
+                var seatList = data.seats.map(function(s) { return 'R' + s.row + '/M' + s.seat; }).join(', ');
+                showMessage('Zarezerwowano! Miejsca: ' + seatList + ' | Cena: ' + data.totalPrice.toFixed(2) + ' zl', 'success');
+                selectedSeats = new Set();
+                loadHallSchema(currentScreeningId);
+            })
+            .catch(function(err) {
+                showMessage(err.message, 'error');
+            });
+        }
+
+        function loadReservations() {
+            var url = isCashier ? '/api/cashier/reservations' : '/api/reservations';
+            fetch(url, {
+                headers: { 'Authorization': getAuthHeader() }
+            })
+            .then(function(r) { return r.json(); })
+            .then(function(reservations) {
+                var tbody = document.getElementById('reservations-body');
+                tbody.innerHTML = '';
+                reservations.forEach(function(r) {
+                    var seatList = r.seats.map(function(s) { return 'R' + s.row + '/M' + s.seat; }).join(', ');
+                    var statusLabel = { 'ACTIVE': 'Aktywna', 'CANCELLED': 'Anulowana' };
+                    var actions = isCashier && r.status === 'ACTIVE'
+                        ? '<td><button class="btn btn-small btn-danger" onclick="cancelReservation(' + r.id + ')">Anuluj</button></td>'
+                        : (isCashier ? '<td>-</td>' : '');
+
+                    tbody.innerHTML +=
+                        '<tr>' +
+                            '<td>' + r.id + '</td>' +
+                            '<td>' + r.movieTitle + '</td>' +
+                            '<td>' + r.hallName + '</td>' +
+                            '<td>' + r.screeningTime + '</td>' +
+                            '<td>' + seatList + '</td>' +
+                            '<td>' + r.totalPrice.toFixed(2) + ' zl</td>' +
+                            '<td class="status-' + r.status + '">' + (statusLabel[r.status] || r.status) + '</td>' +
+                            actions +
+                        '</tr>';
+                });
+            });
+        }
+
+        function cancelReservation(id) {
+            fetch('/api/cashier/reservations/' + id, {
+                method: 'DELETE',
+                headers: { 'Authorization': getAuthHeader() }
+            })
+            .then(function(r) {
+                if (!r.ok) return r.json().then(function(err) { throw new Error(err.error || 'Blad'); });
+                return r.json();
+            })
+            .then(function() {
+                showMessage('Rezerwacja anulowana', 'success');
+                loadReservations();
+            })
+            .catch(function(err) {
+                showMessage(err.message, 'error');
+            });
+        }
+
+        function showMessage(text, type) {
+            var area = document.getElementById('message-area');
+            area.innerHTML = '<div class="message message-' + type + '">' + text + '</div>';
+            setTimeout(function() { area.innerHTML = ''; }, 5000);
+        }
+    </script>
+</body>
+</html>
